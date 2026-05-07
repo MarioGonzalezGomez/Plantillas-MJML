@@ -1,0 +1,17 @@
+{
+  "name": "plantillas-mjml-builder",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Constructor sencillo de boletines MJML con vista previa y exportación HTML",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "mjml": "^4.15.3",
+    "multer": "^1.4.5-lts.1",
+    "nodemailer": "^6.9.15"
+  }
+}

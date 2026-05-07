@@ -1,0 +1,34 @@
+# Dependencias
+node_modules/
+
+# Build / salida
+dist/
+build/
+coverage/
+*.tgz
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Configuración local / secretos
+.env
+.env.*
+!.env.example
+data/smtp-config.json
+
+# Datos locales generados por la app
+data/uploads/*
+data/drafts/*
+!data/uploads/.gitkeep
+!data/drafts/.gitkeep
+
+# Archivos temporales del sistema/editor
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
