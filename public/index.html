@@ -32,6 +32,18 @@
           <button id="menuRefreshDraftsBtn" type="button">Recargar borradores</button>
         </div>
       </details>
+      <details class="menu">
+        <summary>Configuración</summary>
+        <div class="menu-items">
+          <button id="menuMailConfigBtn" type="button">Mail</button>
+        </div>
+      </details>
+      <details class="menu">
+        <summary>Ayuda</summary>
+        <div class="menu-items">
+          <button id="menuHelpBtn" type="button">Ver ayuda rápida</button>
+        </div>
+      </details>
     </nav>
 
     <main class="layout">
@@ -45,6 +57,9 @@
             </svg>
           </button>
         </div>
+        <label class="draft-list-label">Lista de borradores
+          <select id="draftList"></select>
+        </label>
 
         <details class="control-group">
           <summary>Cabecera</summary>
@@ -117,60 +132,29 @@
           </div>
         </details>
 
-        <h2>Borradores</h2>
-        <div class="actions actions-2">
-          <button id="refreshDraftsBtn" class="btn" type="button">Recargar lista</button>
-          <button id="loadDraftBtn" class="btn" type="button">Cargar borrador</button>
+        <div class="hidden-actions" aria-hidden="true">
+          <button id="refreshDraftsBtn" type="button">Recargar lista</button>
+          <button id="loadDraftBtn" type="button">Cargar borrador</button>
+          <button id="duplicateDraftBtn" type="button">Duplicar borrador</button>
+          <button id="deleteDraftBtn" type="button">Eliminar borrador</button>
+          <button id="newNewsletterBtn" type="button">Nuevo boletin</button>
+          <button id="exportBtn" type="button">Exportar HTML</button>
         </div>
-        <div class="actions actions-2">
-          <button id="duplicateDraftBtn" class="btn" type="button">Duplicar borrador</button>
-          <button id="deleteDraftBtn" class="btn danger" type="button">Eliminar borrador</button>
+        <div class="actions actions-1">
+          <button id="sendEmailFromControlsBtn" class="btn primary" type="button">Enviar por correo</button>
         </div>
-        <label>Lista de borradores
-          <select id="draftList"></select>
-        </label>
-
-        <h2>Envío SMTP</h2>
-        <label>Servidor SMTP
-          <input id="smtpHost" type="text" placeholder="smtp.gmail.com" />
-        </label>
-        <div class="row-2">
-          <label>Puerto
-            <input id="smtpPort" type="number" min="1" max="65535" />
-          </label>
-          <label class="inline smtp-secure">
-            <input id="smtpSecure" type="checkbox" /> TLS directo (465)
-          </label>
-        </div>
-        <label>Usuario SMTP
-          <input id="smtpUser" type="text" />
-        </label>
-        <label>Contraseña / App password
-          <input id="smtpPass" type="password" />
-        </label>
-        <label>Correo origen (From)
-          <input id="smtpFrom" type="text" />
-        </label>
-        <label>Correo destino (To)
-          <input id="smtpTo" type="text" />
-        </label>
-        <label>Asunto por defecto
-          <input id="smtpSubject" type="text" />
-        </label>
-        <div class="actions actions-2">
-          <button id="saveSmtpBtn" class="btn" type="button">Guardar SMTP</button>
-          <button id="sendEmailBtn" class="btn primary" type="button">Enviar prueba ahora</button>
-        </div>
-
-        <div class="actions actions-3">
-          <button id="newNewsletterBtn" class="btn" type="button">Nuevo boletín</button>
-          <button id="previewBtn" class="btn primary" type="button">Actualizar vista previa</button>
-          <button id="exportBtn" class="btn" type="button">Exportar HTML</button>
-        </div>
+        <p id="sendPanelStatus" class="status-inline" aria-live="polite"></p>
       </section>
 
       <section class="panel preview">
-        <h2>Vista previa</h2>
+        <div class="preview-header">
+          <h2>Vista previa</h2>
+          <button id="previewBtn" class="icon-btn" type="button" title="Actualizar vista previa" aria-label="Actualizar vista previa">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path fill="currentColor" d="M17.65 6.35A7.95 7.95 0 0 0 12 4V1L7 6l5 5V7a5 5 0 1 1-5 5H5a7 7 0 1 0 12.65-5.65z"/>
+            </svg>
+          </button>
+        </div>
         <p id="status">Cargando...</p>
         <iframe id="previewFrame" title="Vista previa del boletín"></iframe>
       </section>
@@ -221,11 +205,100 @@
             <select class="block-image-placement">
               <option value="inside">Dentro del destacado (si existe)</option>
               <option value="outside">Fuera del destacado</option>
+              <option value="left">A la izquierda del texto</option>
+              <option value="right">A la derecha del texto</option>
             </select>
           </label>
         </div>
       </details>
     </template>
+
+    <div id="mailConfigModal" class="modal-overlay" hidden>
+      <div class="modal-window">
+        <div class="modal-header">
+          <h3>Configuración de Mail (SMTP)</h3>
+          <button id="closeMailConfigBtn" class="icon-btn" type="button" aria-label="Cerrar ventana de configuración">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path fill="currentColor" d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z"/>
+            </svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <label>Servidor SMTP
+            <input id="smtpHost" type="text" placeholder="smtp.gmail.com" />
+          </label>
+          <div class="row-2">
+            <label>Puerto
+              <input id="smtpPort" type="number" min="1" max="65535" />
+            </label>
+            <label class="inline smtp-secure">
+              <input id="smtpSecure" type="checkbox" /> TLS directo (465)
+            </label>
+          </div>
+          <label>Usuario SMTP
+            <input id="smtpUser" type="text" />
+          </label>
+          <label>Contraseña / App password
+            <input id="smtpPass" type="password" />
+          </label>
+          <label>Correo origen (From)
+            <input id="smtpFrom" type="text" />
+          </label>
+          <label>Correo destino (To)
+            <input id="smtpTo" type="text" />
+          </label>
+          <label>Asunto por defecto
+            <input id="smtpSubject" type="text" />
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button id="saveSmtpBtn" class="btn" type="button">Guardar SMTP</button>
+          <button id="sendEmailBtn" class="btn primary" type="button">Enviar prueba ahora</button>
+        </div>
+        <p id="smtpStatus" class="status-inline" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <div id="helpModal" class="modal-overlay" hidden>
+      <div class="modal-window">
+        <div class="modal-header">
+          <h3>Ayuda rápida</h3>
+          <button id="closeHelpBtn" class="icon-btn" type="button" aria-label="Cerrar ayuda">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path fill="currentColor" d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z"/>
+            </svg>
+          </button>
+        </div>
+        <div class="modal-body help-body">
+          <h4>Enlaces dentro del texto</h4>
+          <p>Escribe enlaces con este formato:</p>
+          <code>[Texto que se ve@www.enlace-real.com]</code>
+          <p>Resultado: se verá solo el texto y al pulsar abrirá la web.</p>
+          <p>Este formato funciona tanto en el contenido como en el título del bloque.</p>
+          <p>Si dejas el título de un bloque vacío, no se mostrará y el contenido subirá para aprovechar el espacio.</p>
+
+          <h4>Guardado y cambio de borrador</h4>
+          <p>Al seleccionar otro borrador desde la lista, se carga todo (cabecera, bloques, imágenes y vista previa).</p>
+          <p>Si tienes cambios sin guardar, aparecerá una confirmación antes de cambiar.</p>
+
+          <h4>Imágenes</h4>
+          <p>Puedes usar URL o seleccionar archivo con el icono de subida en cabecera y bloques.</p>
+          <p>En cada bloque, la imagen puede ir dentro/fuera del destacado o a la izquierda/derecha del texto.</p>
+          <p>En modo izquierda/derecha, la imagen usa hasta un 45% del ancho y el texto continúa debajo cuando la supera en altura.</p>
+
+          <h4>Envío por correo</h4>
+          <p>Configura SMTP en <strong>Configuración &gt; Mail</strong>.</p>
+          <p>Puedes enviar desde esa ventana o con el botón <strong>Enviar por correo</strong> al final de la columna.</p>
+
+          <h4>Preguntas frecuentes (SMTP)</h4>
+          <p><strong>Error de autenticación:</strong> revisa usuario/contraseña y que uses contraseña de aplicación (no la de acceso normal).</p>
+          <p><strong>No conecta al servidor:</strong> comprueba host, puerto y tipo de seguridad (Gmail recomendado: <code>smtp.gmail.com</code>, puerto <code>587</code>, TLS directo desactivado).</p>
+          <p><strong>No llega el correo:</strong> revisa carpeta de spam, dirección de destino y si el proveedor ha bloqueado temporalmente el envío.</p>
+          <p><strong>Mensaje de remitente no válido:</strong> el campo <code>From</code> suele tener que coincidir con la cuenta SMTP autenticada.</p>
+          <p><strong>Timeout o envío muy lento:</strong> revisa la conexión de red, VPN/proxy y posibles bloqueos del firewall corporativo.</p>
+        </div>
+      </div>
+    </div>
 
     <script src="./app.js"></script>
   </body>

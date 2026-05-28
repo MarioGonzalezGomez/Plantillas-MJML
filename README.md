@@ -34,6 +34,12 @@ http://localhost:3000
 
 ## Inicio sencillo (doble clic)
 
+- `instalar-app.bat`
+  - Comprueba Node.js (18+).
+  - Instala dependencias.
+  - Puede crear acceso directo.
+  - Puede abrir la aplicación al terminar.
+
 - `iniciar-ui.bat`
   - Comprueba Node.js.
   - Instala dependencias si faltan.
@@ -58,6 +64,8 @@ http://localhost:3000
 
 - `Archivo`: nuevo boletín, guardar/cargar/duplicar/eliminar borrador, exportar HTML y enviar por correo.
 - `Edición`: añadir bloque, actualizar vista previa y recargar borradores.
+- `Configuración`: datos SMTP de correo.
+- `Ayuda`: guía rápida de uso y FAQ SMTP.
 
 ## Envío SMTP
 
@@ -77,3 +85,7 @@ http://localhost:3000
 ## Próximos pasos recomendados
 
 1. Control de permisos (solo usuarios internos).
+
+## Instalación en otro equipo
+
+Consulta la guía completa en [`INSTALACION.md`](./INSTALACION.md).

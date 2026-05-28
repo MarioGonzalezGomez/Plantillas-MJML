@@ -8,7 +8,7 @@
 
 function createDefaultState() {
   return {
-    headerTitle: "Seccion Sindical CCOO RTVE",
+    headerTitle: "Seccion Sindical CCOO CRTVE",
     headerSubtitle: "Comunicacion interna",
     communicationDate: getSpanishSystemDate(),
     introText: "",
@@ -74,6 +74,12 @@ const smtpPassEl = document.getElementById("smtpPass");
 const smtpFromEl = document.getElementById("smtpFrom");
 const smtpToEl = document.getElementById("smtpTo");
 const smtpSubjectEl = document.getElementById("smtpSubject");
+const mailConfigModalEl = document.getElementById("mailConfigModal");
+const closeMailConfigBtn = document.getElementById("closeMailConfigBtn");
+const helpModalEl = document.getElementById("helpModal");
+const closeHelpBtn = document.getElementById("closeHelpBtn");
+const smtpStatusEl = document.getElementById("smtpStatus");
+const sendPanelStatusEl = document.getElementById("sendPanelStatus");
 
 const smtpState = {
   host: "smtp.gmail.com",
@@ -85,6 +91,9 @@ const smtpState = {
   to: "",
   subject: "Prueba boletin MJML"
 };
+
+let currentDraftName = "";
+let lastSavedStateSignature = JSON.stringify(state);
 
 for (const id of inputIds) {
   const el = document.getElementById(id);
@@ -141,6 +150,7 @@ document.getElementById("newNewsletterBtn").addEventListener("click", async () =
   applyDraft(createDefaultState());
   draftNameEl.value = "";
   draftListEl.value = "";
+  markDraftAsSaved("");
   statusEl.textContent = "Formulario reiniciado. Ya puedes empezar un boletin nuevo.";
   requestPreview(true);
 });
@@ -168,6 +178,7 @@ document.getElementById("exportBtn").addEventListener("click", async () => {
 
 document.getElementById("saveSmtpBtn").addEventListener("click", async () => {
   readSmtpFromForm();
+  setInlineStatus("Guardando configuracion SMTP...", "info");
   statusEl.textContent = "Guardando configuracion SMTP...";
   const response = await fetch("/api/smtp-config", {
     method: "POST",
@@ -175,14 +186,18 @@ document.getElementById("saveSmtpBtn").addEventListener("click", async () => {
     body: JSON.stringify(smtpState)
   });
   if (!response.ok) {
+    setInlineStatus("No se pudo guardar la configuracion SMTP.", "error");
     statusEl.textContent = "No se pudo guardar la configuracion SMTP.";
     return;
   }
+  setInlineStatus("Configuracion SMTP guardada.", "ok");
   statusEl.textContent = "Configuracion SMTP guardada.";
+  closeMailConfigModal();
 });
 
 document.getElementById("sendEmailBtn").addEventListener("click", async () => {
   readSmtpFromForm();
+  setInlineStatus("Enviando correo de prueba...", "info");
   statusEl.textContent = "Enviando correo de prueba...";
   const response = await fetch("/api/send-email", {
     method: "POST",
@@ -195,11 +210,22 @@ document.getElementById("sendEmailBtn").addEventListener("click", async () => {
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    statusEl.textContent = `No se pudo enviar: ${payload.error || "Error desconocido."}`;
+    const errorText = `No se pudo enviar: ${payload.error || "Error desconocido."}`;
+    setInlineStatus(errorText, "error");
+    statusEl.textContent = errorText;
     return;
   }
-  statusEl.textContent = `Correo enviado. Message-Id: ${payload.messageId || "OK"}`;
+  const okText = `Correo enviado. Message-Id: ${payload.messageId || "OK"}`;
+  setInlineStatus(okText, "ok");
+  statusEl.textContent = okText;
 });
+
+const sendEmailFromControlsBtn = document.getElementById("sendEmailFromControlsBtn");
+if (sendEmailFromControlsBtn) {
+  sendEmailFromControlsBtn.addEventListener("click", () => {
+    document.getElementById("sendEmailBtn").click();
+  });
+}
 
 document.getElementById("saveDraftBtn").addEventListener("click", async () => {
   const rawName = draftNameEl.value.trim();
@@ -220,6 +246,7 @@ document.getElementById("saveDraftBtn").addEventListener("click", async () => {
   }
   draftNameEl.value = draftName;
   await loadDraftList(draftName);
+  markDraftAsSaved(draftName);
   statusEl.textContent = "Borrador guardado.";
 });
 
@@ -234,17 +261,7 @@ document.getElementById("loadDraftBtn").addEventListener("click", async () => {
     statusEl.textContent = "Selecciona un borrador para cargar.";
     return;
   }
-  statusEl.textContent = "Cargando borrador...";
-  const response = await fetch(`/api/drafts/${encodeURIComponent(selected)}`);
-  if (!response.ok) {
-    statusEl.textContent = "No se pudo cargar el borrador.";
-    return;
-  }
-  const payload = await response.json();
-  applyDraft(payload.data || {});
-  draftNameEl.value = selected;
-  statusEl.textContent = `Borrador \"${selected}\" cargado.`;
-  requestPreview(true);
+  await trySwitchDraft(selected);
 });
 
 document.getElementById("duplicateDraftBtn").addEventListener("click", async () => {
@@ -277,6 +294,7 @@ document.getElementById("duplicateDraftBtn").addEventListener("click", async () 
   }
   draftNameEl.value = newName;
   await loadDraftList(newName);
+  markDraftAsSaved(newName);
   statusEl.textContent = `Borrador duplicado como \"${newName}\".`;
 });
 
@@ -301,9 +319,19 @@ document.getElementById("deleteDraftBtn").addEventListener("click", async () => 
   }
   if (draftNameEl.value.trim() === selected) {
     draftNameEl.value = "";
+    markDraftAsSaved("");
   }
   await loadDraftList();
   statusEl.textContent = `Borrador \"${selected}\" eliminado.`;
+});
+
+draftListEl.addEventListener("change", async () => {
+  const selected = draftListEl.value;
+  if (!selected) {
+    draftListEl.value = currentDraftName || "";
+    return;
+  }
+  await trySwitchDraft(selected);
 });
 
 function bindMenuAction(menuButtonId, targetButtonId) {
@@ -331,6 +359,60 @@ bindMenuAction("menuAddBlockBtn", "addBlockBtn");
 bindMenuAction("menuRefreshPreviewBtn", "previewBtn");
 bindMenuAction("menuRefreshDraftsBtn", "refreshDraftsBtn");
 
+const menuMailConfigBtn = document.getElementById("menuMailConfigBtn");
+if (menuMailConfigBtn) {
+  menuMailConfigBtn.addEventListener("click", () => {
+    openMailConfigModal();
+    closeAllMenus();
+  });
+}
+
+const menuHelpBtn = document.getElementById("menuHelpBtn");
+if (menuHelpBtn) {
+  menuHelpBtn.addEventListener("click", () => {
+    openHelpModal();
+    closeAllMenus();
+  });
+}
+
+if (closeMailConfigBtn) {
+  closeMailConfigBtn.addEventListener("click", () => {
+    closeMailConfigModal();
+  });
+}
+
+if (closeHelpBtn) {
+  closeHelpBtn.addEventListener("click", () => {
+    closeHelpModal();
+  });
+}
+
+if (mailConfigModalEl) {
+  mailConfigModalEl.addEventListener("click", (event) => {
+    if (event.target === mailConfigModalEl) {
+      closeMailConfigModal();
+    }
+  });
+}
+
+if (helpModalEl) {
+  helpModalEl.addEventListener("click", (event) => {
+    if (event.target === helpModalEl) {
+      closeHelpModal();
+    }
+  });
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && mailConfigModalEl && !mailConfigModalEl.hidden) {
+    closeMailConfigModal();
+    return;
+  }
+  if (event.key === "Escape" && helpModalEl && !helpModalEl.hidden) {
+    closeHelpModal();
+  }
+});
+
 async function uploadImage(file) {
   statusEl.textContent = `Subiendo imagen: ${file.name}...`;
   const form = new FormData();
@@ -352,6 +434,52 @@ function sanitizeDraftName(raw) {
     .replace(/[^a-zA-Z0-9-_]/g, "_")
     .replace(/_+/g, "_")
     .slice(0, 80);
+}
+
+function getStateSignature() {
+  return JSON.stringify(state);
+}
+
+function hasUnsavedChanges() {
+  return getStateSignature() !== lastSavedStateSignature;
+}
+
+function markDraftAsSaved(name = "") {
+  currentDraftName = name || "";
+  lastSavedStateSignature = getStateSignature();
+}
+
+async function trySwitchDraft(selectedName) {
+  if (!selectedName) return;
+  if (selectedName === currentDraftName) {
+    draftNameEl.value = selectedName;
+    return;
+  }
+
+  if (hasUnsavedChanges()) {
+    const confirmed = confirm("Hay cambios sin guardar en el borrador actual. ¿Quieres descartarlos y cargar el borrador seleccionado?");
+    if (!confirmed) {
+      draftListEl.value = currentDraftName || "";
+      statusEl.textContent = "Cambio de borrador cancelado.";
+      return;
+    }
+  }
+
+  statusEl.textContent = "Cargando borrador...";
+  const response = await fetch(`/api/drafts/${encodeURIComponent(selectedName)}`);
+  if (!response.ok) {
+    draftListEl.value = currentDraftName || "";
+    statusEl.textContent = "No se pudo cargar el borrador.";
+    return;
+  }
+
+  const payload = await response.json();
+  applyDraft(payload.data || {});
+  draftNameEl.value = selectedName;
+  draftListEl.value = selectedName;
+  markDraftAsSaved(selectedName);
+  statusEl.textContent = `Borrador \"${selectedName}\" cargado.`;
+  requestPreview(true);
 }
 
 function applyDraft(draft) {
@@ -413,6 +541,39 @@ function syncSmtpForm() {
   smtpFromEl.value = smtpState.from || "";
   smtpToEl.value = smtpState.to || "";
   smtpSubjectEl.value = smtpState.subject || "";
+}
+
+function setInlineStatus(message, type = "info") {
+  const text = String(message || "");
+  const targets = [smtpStatusEl, sendPanelStatusEl].filter(Boolean);
+  targets.forEach((el) => {
+    el.textContent = text;
+    el.classList.remove("ok", "error");
+    if (type === "ok") el.classList.add("ok");
+    if (type === "error") el.classList.add("error");
+  });
+}
+
+function openMailConfigModal() {
+  if (!mailConfigModalEl) return;
+  syncSmtpForm();
+  setInlineStatus("", "info");
+  mailConfigModalEl.hidden = false;
+}
+
+function closeMailConfigModal() {
+  if (!mailConfigModalEl) return;
+  mailConfigModalEl.hidden = true;
+}
+
+function openHelpModal() {
+  if (!helpModalEl) return;
+  helpModalEl.hidden = false;
+}
+
+function closeHelpModal() {
+  if (!helpModalEl) return;
+  helpModalEl.hidden = true;
 }
 
 async function loadSmtpConfig() {
@@ -570,6 +731,7 @@ async function init() {
   syncFormFromState();
   await loadDraftList();
   await loadSmtpConfig();
+  markDraftAsSaved("");
   requestPreview(true);
 }
 
